@@ -1,0 +1,149 @@
+<!DOCTYPE html>  
+<html lang="zh-CN">  
+<head>  
+    <meta charset="UTF-8">  
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">  
+    <title>英语口语教练</title>  
+    <style>  
+        :root { --primary: #4A90E2; --success: #4CAF50; --error: #FF5252; --bg: #F5F7FA; }  
+        body { font-family: 'SF Pro Display', -apple-system, sans-serif; background: var(--bg); display: flex; justify-content: center; padding-top: 50px; margin: 0; }  
+        .container { background: white; width: 90%; max-width: 500px; padding: 30px; border-radius: 24px; box-shadow: 0 15px 35px rgba(0,0,0,0.05); text-align: center; }  
+        .progress { color: #888; font-size: 14px; margin-bottom: 10px; }  
+        #sentence-display { font-size: 24px; line-height: 1.4; color: #2C3E50; margin: 20px 0; min-height: 80px; font-weight: 500; }  
+        .word { display: inline-block; margin: 0 4px; transition: 0.3s; border-bottom: 2px solid transparent; }  
+        .word.correct { color: var(--success); border-bottom-color: var(--success); }  
+        .word.wrong { color: var(--error); border-bottom-color: var(--error); }  
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 30px; }  
+        button { border: none; padding: 16px; border-radius: 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }  
+        .btn-audio { background: #E1EEFF; color: var(--primary); }  
+        .btn-mic { background: var(--primary); color: white; grid-column: span 2; }  
+        .btn-mic:disabled { background: #ccc; }  
+        .btn-next { background: #eee; color: #666; grid-column: span 2; }  
+        #feedback { margin-top: 25px; padding: 20px; border-radius: 16px; display: none; animation: slideIn 0.3s ease; }  
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }  
+        .score-circle { font-size: 48px; font-weight: 800; margin-bottom: 5px; }  
+    </style>  
+</head>  
+<body>  
+  
+<div class="container">  
+    <div class="progress">练习进度: <span id="current-idx">1</span>/10</div>  
+    <div id="sentence-display">正在加载...</div>  
+      
+    <div class="controls">  
+        <button class="btn-audio" onclick="playTTS()">🔊 听范读</button>  
+        <button class="btn-audio" onclick="location.reload()">🔄 重置</button>  
+        <button id="mic-btn" class="btn-mic" onclick="startRecognition()">🎤 按住开始朗读</button>  
+        <button class="btn-next" onclick="nextStep()">跳过此句</button>  
+    </div>  
+  
+    <div id="feedback">  
+        <div id="score" class="score-circle">0</div>  
+        <div id="msg">继续加油！</div>  
+    </div>  
+</div>  
+  
+<script>  
+    const library = [  
+        "Good morning, I'm glad to see you.",  
+        "How much does this cost?",  
+        "I would like to order a cup of coffee.",  
+        "Practice makes perfect.",  
+        "Believe in yourself and keep going.",  
+        "The weather is beautiful today.",  
+        "Could you speak more slowly, please?",  
+        "Everything happens for a reason.",  
+        "I am learning English to travel the world.",  
+        "Success is not final, failure is not fatal."  
+    ];  
+  
+    let currentIndex = 0;  
+    const display = document.getElementById('sentence-display');  
+    const micBtn = document.getElementById('mic-btn');  
+  
+    function loadSentence() {  
+        const text = library[currentIndex];  
+        display.innerHTML = text.split(' ').map(word => `<span class="word">${word}</span>`).join('');  
+        document.getElementById('current-idx').innerText = currentIndex + 1;  
+        document.getElementById('feedback').style.display = 'none';  
+    }  
+  
+    function playTTS() {  
+        const msg = new SpeechSynthesisUtterance(library[currentIndex]);  
+        msg.lang = 'en-US';  
+        msg.rate = 0.9;  
+        window.speechSynthesis.speak(msg);  
+    }  
+  
+    function startRecognition() {  
+        const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();  
+        recognition.lang = 'en-US';  
+          
+        recognition.onstart = () => {  
+            micBtn.disabled = true;  
+            micBtn.innerText = "正在听你说话...";  
+        };  
+  
+        recognition.onresult = (event) => {  
+            const userSaid = event.results[0][0].transcript.toLowerCase();  
+            const target = library[currentIndex].toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g,"");  
+            analyze(userSaid, target);  
+        };  
+  
+        recognition.onend = () => {  
+            micBtn.disabled = false;  
+            micBtn.innerText = "🎤 按住开始朗读";  
+        };  
+          
+        recognition.start();  
+    }  
+  
+    function analyze(user, target) {  
+        const userWords = user.split(' ');  
+        const targetWords = target.split(' ');  
+        const spans = display.querySelectorAll('.word');  
+          
+        let correctCount = 0;  
+        targetWords.forEach((word, i) => {  
+            if (userWords.includes(word)) {  
+                spans[i].className = 'word correct';  
+                correctCount++;  
+            } else {  
+                spans[i].className = 'word wrong';  
+            }  
+        });  
+  
+        const score = Math.round((correctCount / targetWords.length) * 100);  
+        showFeedback(score);  
+    }  
+  
+    function showFeedback(score) {  
+        const fb = document.getElementById('feedback');  
+        const scoreEl = document.getElementById('score');  
+        const msgEl = document.getElementById('msg');  
+          
+        fb.style.display = 'block';  
+        scoreEl.innerText = score;  
+          
+        if(score >= 80) {  
+            fb.style.color = '#4CAF50';  
+            msgEl.innerText = "完美！发音很棒！";  
+            setTimeout(nextStep, 2000);  
+        } else if(score >= 40) {  
+            fb.style.color = '#FFA000';  
+            msgEl.innerText = "听到了部分单词，再试一次？";  
+        } else {  
+            fb.style.color = '#FF5252';  
+            msgEl.innerText = "没听清，请大声一点。";  
+        }  
+    }  
+  
+    function nextStep() {  
+        currentIndex = (currentIndex + 1) % library.length;  
+        loadSentence();  
+    }  
+  
+    loadSentence();  
+</script>  
+</body>  
+</html>  
